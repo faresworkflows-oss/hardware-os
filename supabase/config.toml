@@ -1,0 +1,21 @@
+project_id = "hardware-os"
+
+# Safaricom and the cron worker call these without a Supabase JWT;
+# each one checks its own secret instead.
+[functions.mpesa-c2b]
+verify_jwt = false
+
+[functions.mpesa-stk-callback]
+verify_jwt = false
+
+[functions.sms-worker]
+verify_jwt = false
+
+[functions.mpesa-stk]
+verify_jwt = true
+
+[functions.mpesa-register]
+verify_jwt = true
+
+[functions.invite-staff]
+verify_jwt = true

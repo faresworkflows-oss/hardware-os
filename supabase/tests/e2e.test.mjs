@@ -10,13 +10,13 @@ const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec(`
   create role authenticated; create role anon;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text, phone text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to authenticated;
   grant execute on function auth.uid() to authenticated;
 `);
-for (const f of fs.readdirSync(MIG).sort()) {
+for (const f of fs.readdirSync(MIG).sort().filter(f => !f.includes('storage'))) {
   try { await db.exec(fs.readFileSync(path.join(MIG, f), 'utf8')); console.log('migrated', f); }
   catch (e) { console.error('FAILED', f, e.message, e.where ?? ''); process.exit(1); }
 }
