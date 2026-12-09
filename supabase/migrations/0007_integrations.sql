@@ -81,3 +81,17 @@ returns uuid language sql stable security definer set search_path = public, auth
    limit 1
 $$;
 revoke execute on function public.user_id_by_contact(text, text) from public;
+
+-- storekeepers need the driver list to plan trips (they cannot read memberships)
+create or replace function public.list_drivers(p_branch uuid)
+returns table (user_id uuid, full_name text, phone text)
+language plpgsql stable security definer set search_path = public, app as $$
+declare b branches;
+begin
+  select * into b from branches where id = p_branch;
+  perform app.require_role(b.tenant_id, array['manager','storekeeper']::member_role[], p_branch);
+  return query select m.user_id, m.full_name, m.phone from memberships m
+    where m.tenant_id = b.tenant_id and m.role = 'driver' and m.active
+      and (m.branch_id is null or m.branch_id = p_branch)
+    order by m.full_name;
+end $$;

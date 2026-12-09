@@ -1,4 +1,4 @@
-# Hardware OS — database layer (v0.1)
+# Hardware OS (v0.1)
 
 Multi-tenant system for hardware shops: stock, sales, purchasing, deliveries
 with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
@@ -22,6 +22,8 @@ with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
 - `0004_functions.sql` — RPCs: `create_tenant`, `create_branch`, `add_member`, `set_my_pin`, `post_opening_stock`, `open_shift`, `close_shift`, `post_goods_receipt`, `post_sale`, `void_sale`, `create_trip`, `set_trip_load`, `sign_loading`, `request_delivery_otp`, `sign_delivery`, `receive_trip_return`, `post_stock_take`, `post_transfer`
 - `0005_reports.sql` — `v_daily_pnl`, `v_sale_profit`, `v_product_margins_30d`, `v_trip_summary`, `v_location_stock`, `v_reorder`
 - `0006_rls.sql` — row level security + `get_receipt` (receipt without cost figures)
+- `0007_integrations.sql` — M-Pesa credentials (service role only), STK requests, `list_drivers`
+- `0008_storage.sql` — private `signoffs` bucket for signatures and photos
 
 ## Test
 `supabase/tests/e2e.test.mjs` runs every migration in PGlite and walks a full day:
@@ -31,8 +33,39 @@ customer code → part delivery → return with a missing bag → P&L → access
 npm i @electric-sql/pglite && node supabase/tests/e2e.test.mjs
 ```
 
+## Edge Functions (`supabase/functions`)
+| Function | Called by | Does |
+|---|---|---|
+| `mpesa-register` | Owner (settings) | Saves Daraja keys for a branch, registers C2B URLs |
+| `mpesa-c2b` | Safaricom | Records till/paybill payments → `mpesa_transactions` |
+| `mpesa-stk` | Cashier (POS) | Sends the payment prompt to the customer's phone |
+| `mpesa-stk-callback` | Safaricom | Records the STK result |
+| `sms-worker` | pg_cron / n8n every minute | Sends queued SMS via Africa's Talking or Twilio |
+| `invite-staff` | Owner / manager | Email invite, or phone account with a one-time password (drivers) |
+
+Secrets: `SMS_PROVIDER` (`africastalking`\|`twilio`), `AT_USERNAME`, `AT_API_KEY`, or `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`/`TWILIO_MESSAGING_SERVICE_SID`; `WORKER_SECRET`.
+
+## App (`app/`) — React + Vite PWA, installs on staff phones
+- **Till** (cashier): search, units (bag / kg / box…), stock warning, delivery with fee preview from a pasted map pin, M-Pesa prompt or pick a till payment, cash with change, receipt, open/close till with cash-up. Works offline for cash sales.
+- **Dispatch** (storekeeper): plan trips from waiting deliveries, count the load, receive returns with signature.
+- **My trips** (driver): sign for the load (photo, PIN, signature), per stop: call, directions, quantities, customer code by SMS, customer signature, photos. Works offline.
+- **Dashboard** (owner / manager / accountant): today / 7 / 30-day net profit, profit by day, open delivery issues, trips, best and worst margins, reorder list.
+
+```
+cd app && cp .env.example .env   # add Supabase URL + anon key
+npm i && npm run dev
+```
+
+## Setup
+```
+supabase link --project-ref <ref>
+supabase db push
+supabase secrets set SMS_PROVIDER=africastalking AT_USERNAME=... AT_API_KEY=... WORKER_SECRET=...
+supabase functions deploy
+```
+
 ## Next
-1. Edge Functions: Daraja callbacks → `mpesa_transactions`; SMS sender; staff invite → `add_member`
-2. Storage bucket `signoffs` (private, path `tenant_id/...`)
-3. React/Vite PWA: POS (offline queue → `post_sale`), driver app, storekeeper, owner dashboard
-4. n8n: evening WhatsApp/SMS P&L to owner, low-stock and exception alerts
+1. Back office screens: products & prices, suppliers & GRNs, stock takes, transfers, expenses, staff, vehicles, settings (M-Pesa, delivery pricing)
+2. Resolve delivery issues from the dashboard; sign-off photo viewer
+3. n8n: evening SMS/WhatsApp P&L to owner, low-stock and missing-goods alerts
+4. Subscription billing for resale
