@@ -16,7 +16,7 @@ await db.exec(`
   grant usage on schema auth to authenticated;
   grant execute on function auth.uid() to authenticated;
 `);
-for (const f of fs.readdirSync(MIG).sort().filter(f => !f.includes('storage'))) {
+for (const f of fs.readdirSync(MIG).sort().filter(f => !/storage|sms_schedule/.test(f))) {
   try { await db.exec(fs.readFileSync(path.join(MIG, f), 'utf8')); console.log('migrated', f); }
   catch (e) { console.error('FAILED', f, e.message, e.where ?? ''); process.exit(1); }
 }

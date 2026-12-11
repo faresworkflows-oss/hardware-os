@@ -67,7 +67,7 @@ create policy sale_items_read on public.sale_items for select
          and exists (select 1 from public.sales s where s.id = sale_id));
 
 create or replace function public.get_receipt(p_sale uuid)
-returns jsonb language plpgsql stable security definer set search_path = public, app as $$
+returns jsonb language plpgsql stable security definer set search_path = public, app, extensions as $$
 declare s public.sales; r jsonb;
 begin
   select * into s from public.sales where id = p_sale;

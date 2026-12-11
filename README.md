@@ -24,6 +24,8 @@ with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
 - `0006_rls.sql` — row level security + `get_receipt` (receipt without cost figures)
 - `0007_integrations.sql` — M-Pesa credentials (service role only), STK requests, `list_drivers`
 - `0008_storage.sql` — private `signoffs` bucket for signatures and photos
+- `0009_hardening.sql` — no function access for signed-out visitors; fixed search paths
+- `0010_sms_schedule.sql` — pg_cron runs `sms-worker` every minute; its secret is generated into Supabase Vault
 
 ## Test
 `supabase/tests/e2e.test.mjs` runs every migration in PGlite and walks a full day:
@@ -43,7 +45,7 @@ npm i @electric-sql/pglite && node supabase/tests/e2e.test.mjs
 | `sms-worker` | pg_cron / n8n every minute | Sends queued SMS via Africa's Talking or Twilio |
 | `invite-staff` | Owner / manager | Email invite, or phone account with a one-time password (drivers) |
 
-Secrets: `SMS_PROVIDER` (`africastalking`\|`twilio`), `AT_USERNAME`, `AT_API_KEY`, or `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`/`TWILIO_MESSAGING_SERVICE_SID`; `WORKER_SECRET`.
+Secrets: `SMS_PROVIDER` (`africastalking`\|`twilio`), `AT_USERNAME`, `AT_API_KEY`, or `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`/`TWILIO_MESSAGING_SERVICE_SID`. The worker secret is generated in Vault by migration 0010.
 
 ## App (`app/`) — React + Vite PWA, installs on staff phones
 - **Till** (cashier): search, units (bag / kg / box…), stock warning, delivery with fee preview from a pasted map pin, M-Pesa prompt or pick a till payment, cash with change, receipt, open/close till with cash-up. Works offline for cash sales.
@@ -56,12 +58,19 @@ cd app && cp .env.example .env   # add Supabase URL + anon key
 npm i && npm run dev
 ```
 
-## Setup
+## Live dev project
+`hardware-os-dev` (ref `yrimdesnmcwebyyiyozt`, Frankfurt): all migrations applied, all 6 functions deployed,
+SMS schedule on. `app/.env.production` points the app at it.
+
+**Deploy the app on Vercel:** import this repo, set *Root Directory* to `app`, framework Vite. Nothing else needed.
+
+## New project setup
 ```
 supabase link --project-ref <ref>
 supabase db push
-supabase secrets set SMS_PROVIDER=africastalking AT_USERNAME=... AT_API_KEY=... WORKER_SECRET=...
+supabase secrets set SMS_PROVIDER=africastalking AT_USERNAME=... AT_API_KEY=...
 supabase functions deploy
+# then in SQL: select app.schedule_sms_worker('https://<ref>.supabase.co');
 ```
 
 ## Next

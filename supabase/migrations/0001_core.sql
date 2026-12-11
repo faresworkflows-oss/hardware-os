@@ -314,7 +314,7 @@ create trigger audit_log_immutable
   for each row execute function app.forbid_change();
 
 create or replace function app.audit() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare
   o jsonb := case when tg_op in ('UPDATE','DELETE') then to_jsonb(old) end;
   n jsonb := case when tg_op in ('INSERT','UPDATE') then to_jsonb(new) end;
@@ -336,7 +336,7 @@ create trigger audit after update on public.tenants for each row execute functio
 -- ---------------------------------------------------------------- auth helpers
 create or replace function app.require_role(p_tenant uuid, p_roles public.member_role[], p_branch uuid default null)
 returns public.memberships
-language plpgsql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public, extensions as $$
 declare m public.memberships;
 begin
   select * into m from public.memberships
@@ -355,20 +355,20 @@ end $$;
 
 -- used by row level security policies and report views
 create or replace function app.my_role(p_tenant uuid)
-returns text language sql stable security definer set search_path = public as $$
+returns text language sql stable security definer set search_path = public, extensions as $$
   select role::text from public.memberships
    where tenant_id = p_tenant and user_id = auth.uid() and active
 $$;
 
 create or replace function app.branch_ok(p_tenant uuid, p_branch uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable security definer set search_path = public, extensions as $$
   select exists (select 1 from public.memberships
                   where tenant_id = p_tenant and user_id = auth.uid() and active
                     and (branch_id is null or p_branch is null or branch_id = p_branch))
 $$;
 
 create or replace function app.check_pin(m public.memberships, p_pin text)
-returns void language plpgsql as $$
+returns void language plpgsql set search_path = public, extensions as $$
 begin
   if m.pin_hash is not null and (p_pin is null or crypt(p_pin, m.pin_hash) <> m.pin_hash) then
     raise exception 'wrong PIN' using errcode = '28P01';

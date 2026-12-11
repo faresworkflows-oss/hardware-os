@@ -36,7 +36,7 @@ select app.make_policies('mpesa_stk_requests', '{owner,manager,accountant,cashie
 
 -- owner saves Daraja keys for a branch; returns the callback token for the C2B/STK URLs
 create or replace function public.set_mpesa_credentials(p_branch uuid, p jsonb)
-returns text language plpgsql security definer set search_path = public, app as $$
+returns text language plpgsql security definer set search_path = public, app, extensions as $$
 declare b branches; v_token text;
 begin
   select * into b from branches where id = p_branch;
@@ -61,7 +61,7 @@ end $$;
 
 -- safe status for the settings screen (no secrets)
 create or replace function public.mpesa_status(p_branch uuid)
-returns jsonb language plpgsql stable security definer set search_path = public, app as $$
+returns jsonb language plpgsql stable security definer set search_path = public, app, extensions as $$
 declare b branches; c mpesa_credentials;
 begin
   select * into b from branches where id = p_branch;
@@ -74,7 +74,7 @@ end $$;
 
 -- Edge Function helper: find an existing auth user when inviting staff
 create or replace function public.user_id_by_contact(p_email text, p_phone text)
-returns uuid language sql stable security definer set search_path = public, auth as $$
+returns uuid language sql stable security definer set search_path = public, auth, extensions as $$
   select id from auth.users
    where (p_email is not null and lower(email) = lower(p_email))
       or (p_phone is not null and phone = p_phone)
@@ -85,7 +85,7 @@ revoke execute on function public.user_id_by_contact(text, text) from public;
 -- storekeepers need the driver list to plan trips (they cannot read memberships)
 create or replace function public.list_drivers(p_branch uuid)
 returns table (user_id uuid, full_name text, phone text)
-language plpgsql stable security definer set search_path = public, app as $$
+language plpgsql stable security definer set search_path = public, app, extensions as $$
 declare b branches;
 begin
   select * into b from branches where id = p_branch;

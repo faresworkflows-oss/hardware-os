@@ -30,7 +30,7 @@ returns void language sql as $$
 $$;
 
 create or replace function app.hash_payload(p jsonb)
-returns text language sql immutable as $$
+returns text language sql immutable set search_path = public, extensions as $$
   select encode(digest(p::text, 'sha256'), 'hex')
 $$;
 
@@ -40,7 +40,7 @@ $$;
 create or replace function public.create_tenant(
   p_name text, p_slug text, p_owner_name text, p_branch_name text, p_branch_code text,
   p_phone text default null)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare t uuid; b uuid;
 begin
   if auth.uid() is null then raise exception 'sign in first'; end if;
@@ -67,7 +67,7 @@ end $$;
 
 create or replace function public.create_branch(
   p_tenant uuid, p_name text, p_code text, p_lat float8 default null, p_lng float8 default null)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare b uuid;
 begin
   perform app.require_role(p_tenant, array['owner']::member_role[]);
@@ -82,7 +82,7 @@ end $$;
 create or replace function public.add_member(
   p_tenant uuid, p_user uuid, p_role member_role, p_full_name text,
   p_phone text default null, p_branch uuid default null)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare m memberships; id_ uuid;
 begin
   m := app.require_role(p_tenant, array['manager']::member_role[], p_branch);
@@ -95,7 +95,7 @@ begin
 end $$;
 
 create or replace function public.set_my_pin(p_tenant uuid, p_pin text)
-returns void language plpgsql security definer set search_path = public, app as $$
+returns void language plpgsql security definer set search_path = public, app, extensions as $$
 begin
   if p_pin !~ '^[0-9]{4,6}$' then raise exception 'PIN must be 4-6 digits'; end if;
   update memberships set pin_hash = crypt(p_pin, gen_salt('bf'))
@@ -104,7 +104,7 @@ end $$;
 
 -- opening balances when a shop starts using the system
 create or replace function public.post_opening_stock(p_location uuid, p_lines jsonb)
-returns void language plpgsql security definer set search_path = public, app as $$
+returns void language plpgsql security definer set search_path = public, app, extensions as $$
 declare l locations; line jsonb;
 begin
   select * into l from locations where id = p_location;
@@ -120,7 +120,7 @@ end $$;
 
 -- ---------------------------------------------------------------- shifts
 create or replace function public.open_shift(p_branch uuid, p_float numeric)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare b branches; s uuid;
 begin
   select * into b from branches where id = p_branch;
@@ -131,7 +131,7 @@ begin
 end $$;
 
 create or replace function public.close_shift(p_shift uuid, p_counted_cash numeric, p_notes text default null)
-returns public.shifts language plpgsql security definer set search_path = public, app as $$
+returns public.shifts language plpgsql security definer set search_path = public, app, extensions as $$
 declare s shifts; v_expected numeric;
 begin
   select * into s from shifts where id = p_shift for update;
@@ -154,7 +154,7 @@ end $$;
 
 -- ---------------------------------------------------------------- purchasing
 create or replace function public.post_goods_receipt(p_grn uuid)
-returns void language plpgsql security definer set search_path = public, app as $$
+returns void language plpgsql security definer set search_path = public, app, extensions as $$
 declare g goods_receipts; v_total numeric; r record; v_alloc numeric;
 begin
   select * into g from goods_receipts where id = p_grn for update;
@@ -199,7 +199,7 @@ end $$;
 --   payments: [{method, amount, reference?, mpesa_transaction_id?}]
 -- }
 create or replace function public.post_sale(p jsonb)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare
   b          branches;
   tn         tenants;
@@ -382,7 +382,7 @@ begin
 end $$;
 
 create or replace function public.void_sale(p_sale uuid, p_reason text)
-returns void language plpgsql security definer set search_path = public, app as $$
+returns void language plpgsql security definer set search_path = public, app, extensions as $$
 declare s sales; dn delivery_notes; mv record;
 begin
   select * into s from sales where id = p_sale for update;
@@ -411,7 +411,7 @@ end $$;
 
 -- ---------------------------------------------------------------- trips
 create or replace function public.create_trip(p_branch uuid, p_vehicle uuid, p_driver uuid, p_dn_ids uuid[])
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare b branches; v_trip uuid; i int; dn delivery_notes;
 begin
   select * into b from branches where id = p_branch;
@@ -443,7 +443,7 @@ end $$;
 -- storekeeper records what was actually put on the lorry
 -- p_lines = [{dn_item_id, qty_loaded}]  (base units)
 create or replace function public.set_trip_load(p_trip uuid, p_lines jsonb)
-returns void language plpgsql security definer set search_path = public, app as $$
+returns void language plpgsql security definer set search_path = public, app, extensions as $$
 declare t trips; line jsonb; di record; v_qty numeric;
 begin
   select * into t from trips where id = p_trip for update;
@@ -469,7 +469,7 @@ end $$;
 -- ① driver signs for the load on his own phone -> stock moves yard -> vehicle
 -- p = {signature_path, photo_paths[], lat, lng, device_id, captured_at, pin, odometer_start}
 create or replace function public.sign_loading(p_trip uuid, p jsonb)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare
   t trips; tn tenants; m memberships; v_vloc uuid; v_reg text; r record;
   v_payload jsonb; v_sig uuid; v_driver_phone text;
@@ -551,7 +551,7 @@ end $$;
 
 -- driver asks for the customer's delivery code; it goes ONLY to the customer
 create or replace function public.request_delivery_otp(p_dn uuid)
-returns timestamptz language plpgsql security definer set search_path = public, app as $$
+returns timestamptz language plpgsql security definer set search_path = public, app, extensions as $$
 declare d delivery_notes; t trips; tn tenants; v_code text; v_exp timestamptz := now() + interval '12 hours';
 begin
   select * into d from delivery_notes where id = p_dn;
@@ -581,7 +581,7 @@ end $$;
 --      signer_name, signer_phone, signature_path, photo_paths[], lat, lng, device_id, captured_at, pin}
 -- Returns {ok:false,error} for a wrong code so failed attempts are still counted.
 create or replace function public.sign_delivery(p_dn uuid, p jsonb)
-returns jsonb language plpgsql security definer set search_path = public, app as $$
+returns jsonb language plpgsql security definer set search_path = public, app, extensions as $$
 declare
   d delivery_notes; t trips; tn tenants; m memberships; o delivery_otps; ti trip_items;
   line jsonb; v_vloc uuid; v_qty numeric; v_left numeric; v_otp_ok boolean := false;
@@ -686,7 +686,7 @@ end $$;
 -- returned is written off and flagged against the trip (and its driver)
 -- p = {lines:[{trip_item_id, qty_returned, damaged_qty?}], signature_path, photo_paths[], pin, odometer_end}
 create or replace function public.receive_trip_return(p_trip uuid, p jsonb)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare
   t trips; m memberships; drv memberships; r record; line jsonb; v_vloc uuid;
   v_ret numeric; v_dmg numeric; v_miss numeric; v_left numeric; v_cost numeric;
@@ -766,7 +766,7 @@ end $$;
 
 -- ---------------------------------------------------------------- stock control
 create or replace function public.post_stock_take(p_take uuid)
-returns void language plpgsql security definer set search_path = public, app as $$
+returns void language plpgsql security definer set search_path = public, app, extensions as $$
 declare s stock_takes; ln record; v_sys numeric;
 begin
   select * into s from stock_takes where id = p_take for update;
@@ -787,7 +787,7 @@ end $$;
 
 -- move stock between locations / branches. p_lines = [{product_id, qty_base}]
 create or replace function public.post_transfer(p_from uuid, p_to uuid, p_lines jsonb, p_notes text default null)
-returns uuid language plpgsql security definer set search_path = public, app as $$
+returns uuid language plpgsql security definer set search_path = public, app, extensions as $$
 declare lf locations; lt locations; tn tenants; v_id uuid; line jsonb; v_pid uuid; v_qty numeric; v_cost numeric;
 begin
   select * into lf from locations where id = p_from;

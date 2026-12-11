@@ -1,11 +1,13 @@
 // Sends queued SMS (dispatch notices, delivery codes, receipts).
-// Call every minute from pg_cron or n8n with header  x-worker-secret: <WORKER_SECRET>
-import { admin, env, json } from '../_shared/util.ts';
+// Called every minute by pg_cron (see migration 0010) with header x-worker-secret.
+// The secret lives in Supabase Vault; the database checks it.
+import { admin, json } from '../_shared/util.ts';
 import { sendSms } from '../_shared/sms.ts';
 
 Deno.serve(async (req) => {
-  if (req.headers.get('x-worker-secret') !== env('WORKER_SECRET')) return json({ error: 'forbidden' }, 403);
   const db = admin();
+  const { data: allowed } = await db.rpc('worker_secret_ok', { p_secret: req.headers.get('x-worker-secret') ?? '' });
+  if (!allowed) return json({ error: 'forbidden' }, 403);
 
   const { data: queue, error } = await db.from('sms_messages')
     .select('id, to_phone, body, tenant_id, tenants(sms_sender_id)')
