@@ -74,7 +74,8 @@ npm i && npm run dev
 `hardware-os-dev` (ref `yrimdesnmcwebyyiyozt`, Frankfurt): all migrations applied, all 6 functions deployed,
 SMS schedule on. `app/.env.production` points the app at it.
 
-**Deploy the app on Vercel:** import this repo, set *Root Directory* to `app`, framework Vite. Nothing else needed.
+**Deploy the app on Vercel:** [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Ffaresworkflows-oss%2Fhardware-os)
+Import the repo and press Deploy; the root `vercel.json` builds `app/` with no settings to change. Every push to `main` redeploys.
 
 ## New project setup
 ```
