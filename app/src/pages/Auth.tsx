@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { rpc, supabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
+import { Brand } from '../components/Layout';
 
 export function Login() {
   const [id, setId] = useState('');
@@ -25,15 +26,16 @@ export function Login() {
 
   return (
     <div className="center">
-      <form className="card narrow" onSubmit={submit}>
-        <h1>Hardware OS</h1>
+      <form className="paper auth perf-bottom" onSubmit={submit}>
+        <Brand />
+        <h1>{mode === 'signin' ? 'Sign in' : 'Open your shop'}</h1>
         <p className="muted">{mode === 'signin' ? 'Sign in with your email or phone number.' : 'Create an owner account for your shop.'}</p>
-        <div className="field"><label>Email or phone</label>
-          <input value={id} onChange={(e) => setId(e.target.value)} placeholder="0712 345 678" autoComplete="username" required /></div>
-        <div className="field"><label>Password</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required minLength={6} /></div>
+        <div className="field"><label htmlFor="login-id">Email or phone</label>
+          <input id="login-id" value={id} onChange={(e) => setId(e.target.value)} placeholder="0712 345 678" autoComplete="username" required /></div>
+        <div className="field"><label htmlFor="login-pw">Password</label>
+          <input id="login-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required minLength={6} /></div>
         {msg && <p className="error-text">{msg}</p>}
-        <button className="primary" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+        <button className="primary big" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</button>
         <button type="button" className="link" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>
           {mode === 'signin' ? 'New shop? Create an account' : 'Have an account? Sign in'}
         </button>
@@ -47,17 +49,18 @@ export function ChangePassword() {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <div className="center">
-      <form className="card narrow" onSubmit={async (e) => {
+      <form className="paper auth perf-bottom" onSubmit={async (e) => {
         e.preventDefault();
         const { error } = await supabase.auth.updateUser({ password: pw, data: { must_change_password: false } });
         if (error) setMsg(error.message); else window.location.reload();
       }}>
+        <Brand />
         <h1>Set your own password</h1>
         <p className="muted">You signed in with a temporary password. Choose a new one to continue.</p>
         <div className="field"><label>New password</label>
           <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} required /></div>
         {msg && <p className="error-text">{msg}</p>}
-        <button className="primary">Save</button>
+        <button className="primary big">Save password</button>
       </form>
     </div>
   );
@@ -72,7 +75,7 @@ export function Onboarding() {
 
   return (
     <div className="center">
-      <form className="card narrow" onSubmit={async (e) => {
+      <form className="paper auth perf-bottom" onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setMsg(null);
         try {
           const slug = f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Math.random().toString(36).slice(2, 6);
@@ -82,6 +85,7 @@ export function Onboarding() {
         } catch (err) { setMsg((err as Error).message); }
         setBusy(false);
       }}>
+        <Brand />
         <h1>Set up your shop</h1>
         <p className="muted">If you were added as staff, ask your manager to finish adding you, then sign in again.</p>
         <div className="field"><label>Business name</label><input value={f.name} onChange={set('name')} required placeholder="Mumo Hardware" /></div>
@@ -92,7 +96,7 @@ export function Onboarding() {
           <div className="field"><label>Code</label><input value={f.code} onChange={set('code')} required maxLength={4} placeholder="TRD" /></div>
         </div>
         {msg && <p className="error-text">{msg}</p>}
-        <button className="primary" disabled={busy}>Create business</button>
+        <button className="primary big" disabled={busy}>Create business</button>
         <button type="button" className="link" onClick={signOut}>Sign out</button>
       </form>
     </div>

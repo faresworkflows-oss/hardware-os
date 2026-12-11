@@ -57,11 +57,11 @@ export const SignaturePad = forwardRef<SignatureHandle, { label: string }>(({ la
         }}
         onPointerUp={() => { drawing.current = false; }}
       />
-      <button type="button" className="link" onClick={() => {
+      <button type="button" className="link small" onClick={() => {
         const c = canvas.current!;
         c.getContext('2d')!.clearRect(0, 0, c.width, c.height);
         setEmpty(true);
-      }}>Clear signature</button>
+      }}>Clear and sign again</button>
     </div>
   );
 });
@@ -79,12 +79,12 @@ export async function shrinkPhoto(file: File, maxSide = 1280): Promise<Blob> {
 
 export function PhotoInput({ label, onChange, count }: { label: string; onChange: (files: Blob[]) => void; count: number }) {
   return (
-    <div className="field">
-      <label>{label}</label>
-      <input type="file" accept="image/*" capture="environment" multiple
+    <label className={'photo-btn' + (count ? ' has' : '')}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></svg>
+      <span>{count ? `${count} photo${count > 1 ? 's' : ''} taken. Tap to retake` : label}</span>
+      <input type="file" accept="image/*" capture="environment" multiple className="sr"
         onChange={async (e) => onChange(await Promise.all(Array.from(e.target.files ?? []).map((f) => shrinkPhoto(f))))} />
-      {count > 0 && <small>{count} photo{count > 1 ? 's' : ''} ready</small>}
-    </div>
+    </label>
   );
 }
 

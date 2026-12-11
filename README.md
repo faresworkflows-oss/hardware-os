@@ -26,6 +26,7 @@ with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
 - `0008_storage.sql` — private `signoffs` bucket for signatures and photos
 - `0009_hardening.sql` — no function access for signed-out visitors; fixed search paths
 - `0010_sms_schedule.sql` — pg_cron runs `sms-worker` every minute; its secret is generated into Supabase Vault
+- `0011_realtime.sql` — live updates for trips, delivery notes and delivery problems
 
 ## Test
 `supabase/tests/e2e.test.mjs` runs every migration in PGlite and walks a full day:
@@ -47,11 +48,22 @@ npm i @electric-sql/pglite && node supabase/tests/e2e.test.mjs
 
 Secrets: `SMS_PROVIDER` (`africastalking`\|`twilio`), `AT_USERNAME`, `AT_API_KEY`, or `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM`/`TWILIO_MESSAGING_SERVICE_SID`. The worker secret is generated in Vault by migration 0010.
 
-## App (`app/`) — React + Vite PWA, installs on staff phones
-- **Till** (cashier): search, units (bag / kg / box…), stock warning, delivery with fee preview from a pasted map pin, M-Pesa prompt or pick a till payment, cash with change, receipt, open/close till with cash-up. Works offline for cash sales.
-- **Dispatch** (storekeeper): plan trips from waiting deliveries, count the load, receive returns with signature.
-- **My trips** (driver): sign for the load (photo, PIN, signature), per stop: call, directions, quantities, customer code by SMS, customer signature, photos. Works offline.
-- **Dashboard** (owner / manager / accountant): today / 7 / 30-day net profit, profit by day, open delivery issues, trips, best and worst margins, reorder list.
+## App (`app/`): React + Vite PWA, installs on staff phones
+Design: the yard's own paperwork. Safety yellow, ink, concrete; sales and deliveries are paper slips,
+and a red rubber stamp lands when a sale is paid, a load is signed or goods are delivered. Barlow /
+Barlow Condensed, bundled so the app looks right offline.
+
+- **Profit** (owner, manager, accountant): net profit for today / 7 / 30 days with a waterfall from sales
+  to net; 30-day bars, tap a day to see its breakdown; problems from trips to resolve in place;
+  best and thinnest margins; trips; products running low.
+- **Till** (cashier): product tiles by category with stock counts, `/` to search, Enter to add;
+  the sale as a receipt with +/− buttons; delivery with fee from a pasted map pin; payment sheet with
+  quick-cash buttons and change, M-Pesa prompt or till payment; PAID receipt; open and close till.
+  Cash sales work offline.
+- **Dispatch** (storekeeper): live board (Waiting, Loading, On the road). Pick delivery slips, choose
+  lorry and driver, count the load with +/−, see the LOADED stamp when the driver signs, count returns.
+- **My trips** (driver): sign for the load; route of numbered stops; each delivery in three steps
+  (check goods, customer code, signature) ending in a DELIVERED stamp. Works offline.
 
 ```
 cd app && cp .env.example .env   # add Supabase URL + anon key
