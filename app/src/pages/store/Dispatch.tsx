@@ -213,7 +213,6 @@ function ReceiveReturn({ trip, driver, onClose, onDone }: { trip: Trip; driver: 
   const toast = useToast();
   const left = trip.trip_items.map((i) => ({ ...i, left: i.qty_loaded - i.qty_delivered - i.qty_returned - i.qty_missing })).filter((i) => i.left > 0);
   const [ret, setRet] = useState<Record<string, { r: number; d: number }>>(() => Object.fromEntries(left.map((i) => [i.id, { r: i.left, d: 0 }])));
-  const [pin, setPin] = useState('');
   const [odo, setOdo] = useState('');
   const [busy, setBusy] = useState(false);
   const sig = useRef<SignatureHandle>(null);
@@ -239,10 +238,7 @@ function ReceiveReturn({ trip, driver, onClose, onDone }: { trip: Trip; driver: 
           </div>
         ))}
         {missing > 0 && <p className="error-text">{fq(missing)} unit{missing === 1 ? '' : 's'} missing will be written off against {driver}.</p>}
-        <div className="cust">
-          <div className="field"><label htmlFor="odo">Odometer</label><input id="odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} /></div>
-          <div className="field"><label htmlFor="rpin">Your PIN</label><input id="rpin" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} /></div>
-        </div>
+        <div className="field"><label htmlFor="odo">Odometer reading</label><input id="odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} /></div>
         <SignaturePad ref={sig} label="Your signature" />
         <button className="primary big" disabled={busy} onClick={async () => {
           const blob = await sig.current!.toBlob();
@@ -252,7 +248,7 @@ function ReceiveReturn({ trip, driver, onClose, onDone }: { trip: Trip; driver: 
           try {
             const r = await runOrQueue({ label: `Returns for ${trip.trip_no}`, fn: 'receive_trip_return', files: [{ path, blob }], args: { p_trip: trip.id, p: {
               lines: left.map((i) => ({ trip_item_id: i.id, qty_returned: ret[i.id].r, damaged_qty: ret[i.id].d })),
-              signature_path: path, pin: pin || null, odometer_end: odo ? Number(odo) : null, device_id: deviceId(), captured_at: new Date().toISOString() } } });
+              signature_path: path, odometer_end: odo ? Number(odo) : null, device_id: deviceId(), captured_at: new Date().toISOString() } } });
             toast(r.queued ? 'Saved on this device. It will send when online.' : <><b>{trip.trip_no}</b> closed</>);
             onDone();
           } catch (e) { toast(errMsg(e), true); }

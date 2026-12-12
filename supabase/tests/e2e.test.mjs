@@ -10,7 +10,7 @@ const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec(`
   create role authenticated; create role anon;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, phone text);
+  create table auth.users (id uuid primary key, email text, phone text, created_at timestamptz default now(), invited_at timestamptz, email_confirmed_at timestamptz, last_sign_in_at timestamptz);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to authenticated;
@@ -30,6 +30,7 @@ const U = {
   owner: '00000000-0000-0000-0000-000000000001', cashier: '00000000-0000-0000-0000-000000000002',
   store: '00000000-0000-0000-0000-000000000003', driver: '00000000-0000-0000-0000-000000000004',
   other: '00000000-0000-0000-0000-000000000005',
+  manager: '00000000-0000-0000-0000-000000000006', newbie: '00000000-0000-0000-0000-000000000007',
 };
 for (const id of Object.values(U)) await db.query('insert into auth.users values ($1)', [id]);
 
@@ -183,5 +184,28 @@ ok(Number((await one(`select qty from location_stock where location_id=$1 and pr
 
 const rc = (await rpc(U.cashier, `select get_receipt($1) r`, [S2])).r;
 ok(rc.total == 47200 && rc.items.length === 2 && !JSON.stringify(rc).includes('cost'), 'cashier can reprint a receipt with no cost figures');
+// ---------------- staff management
+console.log('Staff');
+await rpc(U.owner, `select add_member($1,$2,'manager','Mary Manager','0711000009',$3)`, [T, U.manager, B]);
+await expectErr(U.manager, `select add_member($1,$2,'manager','Sneaky','0700',$3)`, [T, U.newbie, B], /only the owner/, 'manager cannot add another manager');
+await rpc(U.manager, `select add_member($1,$2,'cashier','New Cashier',null,$3)`, [T, U.newbie, B]);
+const B2 = (await rpc(U.owner, `select create_branch($1,'Ruiru','RUI') id`, [T])).id;
+const staff = await all(`select * from list_staff($1)`, [T]).catch(() => null);
+await as(U.manager);
+const mine = await all(`select * from list_staff($1)`, [T]);
+ok(mine.find((r) => r.full_name === 'Mary Manager')?.can_edit === false && mine.find((r) => r.full_name === 'New Cashier')?.can_edit === true,
+  'manager can edit cashiers but not themselves');
+ok(!mine.find((r) => r.role === 'owner')?.can_edit, 'nobody can edit the owner');
+const newbieRow = mine.find((r) => r.full_name === 'New Cashier');
+await expectErr(U.manager, `select update_member($1,$2)`, [newbieRow.member_id, { branch_id: B2 }], /own branch/, 'manager cannot move staff to another branch');
+await expectErr(U.manager, `select update_member($1,$2)`, [newbieRow.member_id, { role: 'manager' }], /only the owner/, 'manager cannot promote to manager');
+const drvRow = mine.find((r) => r.full_name === 'John Driver');
+await rpc(U.manager, `select update_member($1,$2)`, [drvRow.member_id, { active: false }]);
+await expectErr(U.driver, `select set_my_pin($1,'1111')`, [T], /.*/, 'deactivated driver');
+await expectErr(U.driver, `select request_delivery_otp($1)`, [DN], /not a member/, 'deactivated driver is locked out at once');
+await rpc(U.owner, `select add_member($1,$2,'driver','John Driver','0711000003',$3)`, [T, U.driver, B]);
+ok((await one(`select active from memberships where user_id=$1`, [U.driver])).active === true, 'adding a former staff member again reactivates them');
+await expectErr(U.owner, `select update_member($1,$2)`, [(await one(`select id from memberships where user_id=$1`, [U.owner])).id, { active: false }], /own access/, 'owner cannot lock themselves out');
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

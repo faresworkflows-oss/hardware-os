@@ -6,6 +6,7 @@
 .chips button { min-height: 40px; border-radius: 99px; padding: 0 .9rem; border-color: var(--rule); font-weight: 600; }
 .chips button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .cust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; margin-top: .6rem; }
+@media (max-width: 480px) { .sheet .cust { grid-template-columns: minmax(0, 1fr); } }
 .callout { background: var(--paper); border-left: 4px solid var(--yellow); padding: .7rem .9rem; border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
 
 .signature { width: 100%; height: 190px; border: 1.5px dashed var(--ink-3); border-radius: var(--r-ctl); touch-action: none; cursor: crosshair;
@@ -190,3 +191,45 @@
 .steps li.done { border-color: var(--go); }
 .steps li.done span { background: var(--go); border-color: var(--go); color: var(--paper); }
 .otp { font-size: 40px !important; letter-spacing: .5em; text-align: center; min-height: 72px !important; border-color: var(--ink) !important; }
+
+/* ================================================================ staff */
+.staff-tools { display: grid; gap: .7rem; margin-bottom: 1rem; }
+@media (max-width: 700px) { .staff-tools .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -1rem; padding: 0 1rem .2rem; scrollbar-width: none; } .staff-tools .chips button { flex: none; } }
+.chip-n { font-family: var(--display); font-size: 15px; margin-left: .25rem; opacity: .7; }
+.staff-search input { min-height: 46px; font-size: 16px; border-color: var(--rule); }
+.roster { padding: .3rem 0; }
+.person { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .2rem .9rem; align-items: center;
+  padding: .85rem 1rem; border-bottom: 1.5px dashed var(--rule); cursor: pointer; }
+.person:last-child { border-bottom: 0; }
+.person:hover:not(:disabled) { background: #FAFAF7; }
+.person:focus-visible { outline: 3px solid var(--carbon); outline-offset: -3px; }
+.person:disabled { cursor: default; opacity: 1; }
+.person.off { opacity: .55; }
+.person-main { display: grid; min-width: 0; }
+.person-main > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-name { font-weight: 600; font-size: 17px; }
+.person-meta { display: grid; justify-items: end; gap: .15rem; text-align: right; }
+.person-status { grid-column: 2 / -1; }
+@media (min-width: 760px) {
+  .person { grid-template-columns: auto minmax(0, 1fr) 11rem 13rem; }
+  .person-status { grid-column: auto; text-align: right; }
+}
+.avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 18px;
+  background: var(--concrete); color: var(--ink); grid-row: span 2; }
+@media (min-width: 760px) { .avatar { grid-row: auto; } }
+/* one colour per role, used on the avatar, the pill and the role picker */
+.r-owner { --rc: var(--ink); } .r-manager { --rc: var(--carbon); } .r-cashier { --rc: #B8860B; }
+.r-storekeeper { --rc: #6B4F2A; } .r-driver { --rc: var(--go); } .r-accountant { --rc: #6A3FA0; }
+.avatar[class*="r-"] { background: color-mix(in srgb, var(--rc) 14%, var(--paper)); color: var(--rc); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rc) 35%, transparent); }
+.avatar.r-cashier { background: #FFF3C2; color: #7A5B00; box-shadow: inset 0 0 0 1.5px var(--yellow-deep); }
+.pill[class*="r-"] { background: color-mix(in srgb, var(--rc) 12%, var(--paper)); color: var(--rc); }
+.pill.r-cashier { background: #FFF3C2; color: #7A5B00; }
+
+.roles { display: grid; gap: .5rem; }
+@media (min-width: 640px) { .roles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.role-card { display: flex; gap: .7rem; align-items: start; padding: .75rem .9rem; background: var(--paper); border: 1.5px solid var(--rule); border-radius: var(--r-ctl); cursor: pointer; line-height: 1.35; }
+.role-card.on { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.role-card.locked { opacity: .55; cursor: not-allowed; }
+.role-card:focus-within { outline: 3px solid var(--carbon); outline-offset: 2px; }
+.role-card .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; margin-top: .3rem; background: var(--rc); }
+.role-card .dot.r-cashier { background: var(--yellow-deep); }

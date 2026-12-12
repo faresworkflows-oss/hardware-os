@@ -129,6 +129,7 @@ input[type=checkbox], input[type=radio] { width: 22px; height: 22px; min-height:
   font-family: var(--display); font-weight: 700; font-size: 30px; letter-spacing: .06em; line-height: 1; gap: .15rem;
   color: var(--stamp); border: 4px double var(--stamp); border-radius: 8px;
   transform: rotate(-9deg); mix-blend-mode: multiply; opacity: .92; white-space: nowrap;
+  justify-self: start; width: max-content; margin: .4rem 0 .2rem .3rem;
   animation: stamp-in .32s cubic-bezier(.2, 1.6, .4, 1) both;
 }
 .stamp small { font-size: 12px; letter-spacing: .02em; font-weight: 600; }

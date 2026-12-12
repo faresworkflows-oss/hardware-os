@@ -45,6 +45,9 @@ export function Login() {
 }
 
 export function ChangePassword() {
+  const { session } = useSession();
+  const name = String(session?.user.user_metadata?.full_name ?? '');
+  const email = session?.user.email ?? '';
   const [pw, setPw] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   return (
@@ -55,10 +58,10 @@ export function ChangePassword() {
         if (error) setMsg(error.message); else window.location.reload();
       }}>
         <Brand />
-        <h1>Set your own password</h1>
-        <p className="muted">You signed in with a temporary password. Choose a new one to continue.</p>
-        <div className="field"><label>New password</label>
-          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} required /></div>
+        <h1>Welcome{name ? `, ${name.split(' ')[0]}` : ''}</h1>
+        <p className="muted">Choose a password. You’ll use it with <b>{email}</b> to sign in on your phone.</p>
+        <div className="field"><label htmlFor="new-pw">New password (8 or more characters)</label>
+          <input id="new-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} required /></div>
         {msg && <p className="error-text">{msg}</p>}
         <button className="primary big">Save password</button>
       </form>

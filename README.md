@@ -27,6 +27,7 @@ with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
 - `0009_hardening.sql` — no function access for signed-out visitors; fixed search paths
 - `0010_sms_schedule.sql` — pg_cron runs `sms-worker` every minute; its secret is generated into Supabase Vault
 - `0011_realtime.sql` — live updates for trips, delivery notes and delivery problems
+- `0012_staff.sql` — `list_staff`, `update_member`, re-adding reactivates; managers handle their branch, only the owner handles managers
 
 ## Test
 `supabase/tests/e2e.test.mjs` runs every migration in PGlite and walks a full day:
@@ -62,6 +63,7 @@ Barlow Condensed, bundled so the app looks right offline.
   Cash sales work offline.
 - **Dispatch** (storekeeper): live board (Waiting, Loading, On the road). Pick delivery slips, choose
   lorry and driver, count the load with +/−, see the LOADED stamp when the driver signs, count returns.
+- **Staff** (owner, manager): the team with role colours and invite status; add by email (invite link opens a set-password screen), change role or branch, resend invite, deactivate or reactivate.
 - **My trips** (driver): sign for the load; route of numbered stops; each delivery in three steps
   (check goods, customer code, signature) ending in a DELIVERED stamp. Works offline.
 

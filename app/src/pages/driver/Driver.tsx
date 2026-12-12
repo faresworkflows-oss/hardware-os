@@ -64,7 +64,6 @@ function SignLoad({ trip, onDone }: { trip: Trip; onDone: () => void }) {
   const toast = useToast();
   const sig = useRef<SignatureHandle>(null);
   const [photos, setPhotos] = useState<Blob[]>([]);
-  const [pin, setPin] = useState('');
   const [odo, setOdo] = useState('');
   const [busy, setBusy] = useState(false);
   const [signed, setSigned] = useState(false);
@@ -85,10 +84,7 @@ function SignLoad({ trip, onDone }: { trip: Trip; onDone: () => void }) {
       </div>
       <p className="callout">Something missing or extra? Don’t sign. Ask the storekeeper to count again.</p>
       <PhotoInput label="Take a photo of the loaded lorry" count={photos.length} onChange={setPhotos} />
-      <div className="cust">
-        <div className="field"><label htmlFor="odo">Odometer</label><input id="odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} /></div>
-        <div className="field"><label htmlFor="pin">Your PIN</label><input id="pin" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} /></div>
-      </div>
+      <div className="field"><label htmlFor="odo">Odometer reading</label><input id="odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value)} /></div>
       <SignaturePad ref={sig} label="Your signature" />
       <button className="primary big" disabled={busy} onClick={async () => {
         const blob = await sig.current!.toBlob();
@@ -100,7 +96,7 @@ function SignLoad({ trip, onDone }: { trip: Trip; onDone: () => void }) {
         const gps = await currentPosition();
         try {
           const r = await runOrQueue({ label: `Load for ${trip.trip_no}`, fn: 'sign_loading', files, args: { p_trip: trip.id, p: {
-            signature_path: files[0].path, photo_paths: files.slice(1).map((f) => f.path), pin: pin || null,
+            signature_path: files[0].path, photo_paths: files.slice(1).map((f) => f.path),
             odometer_start: odo ? Number(odo) : null, lat: gps?.lat, lng: gps?.lng, device_id: deviceId(), captured_at: new Date().toISOString() } } });
           setSigned(true);
           toast(r.queued ? 'Saved on your phone. It sends when you have signal.' : 'Load signed. Drive safe.');
@@ -178,7 +174,6 @@ function Deliver({ dn, items, onClose, onDone }: { dn: Dn; items: Item[]; onClos
   const [noCode, setNoCode] = useState<string | null>(null);
   const [who, setWho] = useState({ name: dn.customer_name, phone: dn.customer_phone });
   const [photos, setPhotos] = useState<Blob[]>([]);
-  const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ queued: boolean; at: string } | null>(null);
   const sig = useRef<SignatureHandle>(null);
@@ -258,7 +253,6 @@ function Deliver({ dn, items, onClose, onDone }: { dn: Dn; items: Item[]; onClos
           </div>
           <PhotoInput label="Photo of the goods on site" count={photos.length} onChange={setPhotos} />
           <SignaturePad ref={sig} label="Customer signs here" />
-          <div className="field"><label htmlFor="dpin">Your PIN</label><input id="dpin" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} /></div>
           <div className="row">
             <button onClick={() => setStep(2)}>Back</button>
             <button className="primary grow" disabled={busy} onClick={async () => {
@@ -273,7 +267,7 @@ function Deliver({ dn, items, onClose, onDone }: { dn: Dn; items: Item[]; onClos
                   lines: items.map((i) => ({ trip_item_id: i.id, qty_delivered: lines[i.id].q, reason_kind: lines[i.id].reason, notes: lines[i.id].notes || null })),
                   otp: noCode === null ? otp : null, no_otp_reason: noCode, signer_name: who.name, signer_phone: who.phone,
                   signature_path: files[0].path, photo_paths: files.slice(1).map((f) => f.path), lat: gps?.lat, lng: gps?.lng,
-                  device_id: deviceId(), pin: pin || null, captured_at: new Date().toISOString() } } });
+                  device_id: deviceId(), captured_at: new Date().toISOString() } } });
                 if (!r.queued && r.result?.ok === false) {
                   toast(r.result.error === 'wrong code' ? 'That code is wrong. Check it with the customer.' : r.result.error ?? 'Not accepted', true);
                   setStep(2); setOtp('');

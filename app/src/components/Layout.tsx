@@ -70,6 +70,7 @@ export function Layout() {
         {can(member, 'cashier', 'manager') && <NavLink to="/pos"><Icon name="till" />Till</NavLink>}
         {can(member, 'storekeeper', 'manager') && <NavLink to="/dispatch"><Icon name="board" />Dispatch</NavLink>}
         {member?.role === 'driver' && <NavLink to="/driver"><Icon name="truck" />My trips</NavLink>}
+        {can(member, 'manager') && <NavLink to="/staff"><Icon name="people" />Staff</NavLink>}
       </nav>
 
       <main><Outlet /></main>

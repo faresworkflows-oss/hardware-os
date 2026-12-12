@@ -1,52 +1,61 @@
-// Owner/manager adds a staff member.
-// POST { tenant_id, full_name, role, branch_id?, email?, phone? }
-// - with email: Supabase sends an invite link
-// - phone only (typical for drivers): account created with a one-time password,
-//   returned ONCE so the manager can hand it over; staff change it on first login
-import { admin, asCaller, cors, json, kePhone } from '../_shared/util.ts';
+// Owner/manager adds a staff member by email, or re-sends a pending invite.
+// POST { tenant_id, full_name, email, role, branch_id?, phone?, redirect_to? }
+// POST { action: 'resend', tenant_id, member_id, redirect_to? }
+// The invite email opens the app, where the person sets their own password.
+// Someone who already has an account (e.g. in another shop) is just added; no email.
+// Permission rules live in the database (add_member / list_staff), called as the caller.
+import { admin, asCaller, cors, json } from '../_shared/util.ts';
 
-const tempPassword = () => {
-  const words = ['simba', 'tembo', 'chui', 'twiga', 'kifaru', 'nyati', 'swara', 'ndovu'];
-  const n = crypto.getRandomValues(new Uint32Array(2));
-  return `${words[n[0] % words.length]}-${String(n[1] % 1_000_000).padStart(6, '0')}`;
+const redirect = (req: Request, wanted?: string) => {
+  const u = wanted || req.headers.get('origin') || '';
+  return /^https:\/\/|^http:\/\/localhost(:\d+)?/.test(u) ? u.replace(/\/$/, '') + '/' : undefined;
 };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
-    const { tenant_id, full_name, role, branch_id, email, phone } = await req.json();
-    if (!full_name || !role || (!email && !phone)) return json({ error: 'name, role and email or phone are required' }, 400);
+    const body = await req.json();
     const db = admin();
     const caller = asCaller(req);
+    const redirectTo = redirect(req, body.redirect_to);
 
-    // the caller must be allowed to add this role (add_member re-checks inside the transaction)
-    const { data: me } = await caller.from('memberships').select('role').eq('tenant_id', tenant_id).maybeSingle();
-    if (!me || !['owner', 'manager'].includes(me.role)) return json({ error: 'only owners and managers can add staff' }, 403);
-
-    const msisdn = phone ? kePhone(phone) : null;
-    let userId: string | null = (await db.rpc('user_id_by_contact', { p_email: email ?? null, p_phone: msisdn })).data;
-    let password: string | null = null;
-
-    if (!userId && email) {
-      const r = await db.auth.admin.inviteUserByEmail(email, { data: { full_name } });
+    if (body.action === 'resend') {
+      const { data: staff, error } = await caller.rpc('list_staff', { p_tenant: body.tenant_id });
+      if (error) return json({ error: error.message }, 403);
+      // deno-lint-ignore no-explicit-any
+      const p = (staff as any[]).find((s) => s.member_id === body.member_id);
+      if (!p || !p.can_edit) return json({ error: 'you can’t manage this person' }, 403);
+      if (p.accepted) return json({ error: `${p.full_name} has already set up their account` }, 400);
+      const r = await db.auth.admin.inviteUserByEmail(p.email, { redirectTo, data: { full_name: p.full_name, must_change_password: true } });
       if (r.error) return json({ error: r.error.message }, 400);
-      userId = r.data.user.id;
-    } else if (!userId) {
-      password = tempPassword();
-      const r = await db.auth.admin.createUser({
-        phone: msisdn!, password, phone_confirm: true, user_metadata: { full_name, must_change_password: true },
-      });
-      if (r.error) return json({ error: r.error.message }, 400);
-      userId = r.data.user.id;
+      return json({ ok: true, resent: true, email: p.email });
     }
 
-    const { error } = await caller.rpc('add_member', {
-      p_tenant: tenant_id, p_user: userId, p_role: role, p_full_name: full_name,
-      p_phone: msisdn, p_branch: branch_id ?? null,
-    });
-    if (error) return json({ error: error.message }, 403);
+    const { tenant_id, full_name, role, branch_id, phone } = body;
+    const email = String(body.email ?? '').trim().toLowerCase();
+    if (!full_name?.trim() || !role || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json({ error: 'name, role and a valid email are required' }, 400);
+    }
 
-    return json({ ok: true, user_id: userId, login: email ?? msisdn, temporary_password: password });
+    let userId: string | null = (await db.rpc('user_id_by_contact', { p_email: email, p_phone: null })).data;
+    let invited = false;
+    if (!userId) {
+      const r = await db.auth.admin.inviteUserByEmail(email, { redirectTo, data: { full_name, must_change_password: true } });
+      if (r.error) return json({ error: r.error.message }, 400);
+      userId = r.data.user.id;
+      invited = true;
+    }
+
+    // runs as the caller, so the database decides who may add whom
+    const { error } = await caller.rpc('add_member', {
+      p_tenant: tenant_id, p_user: userId, p_role: role, p_full_name: full_name.trim(),
+      p_phone: phone || null, p_branch: branch_id ?? null,
+    });
+    if (error) {
+      if (invited) await db.auth.admin.deleteUser(userId!);  // don't leave an orphan account behind
+      return json({ error: error.message }, 403);
+    }
+    return json({ ok: true, user_id: userId, invited, email });
   } catch (err) {
     return json({ error: String((err as Error).message ?? err) }, 400);
   }
