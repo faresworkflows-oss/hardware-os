@@ -1,0 +1,28 @@
+# Netlify: build the app in app/ and serve it as a single-page app.
+[build]
+  base = "app"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# every screen is handled by the app itself
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# phones must always check for a new version of the app
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
