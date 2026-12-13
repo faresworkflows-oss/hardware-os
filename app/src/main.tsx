@@ -15,7 +15,17 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './styles.css';
 import './screens.css';
 
-registerSW({ immediate: true });
+// Check for a new version on start, whenever the app comes back to the screen, and every 30 minutes.
+// A new version installs in the background and the app reloads into it.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    const check = () => { if (navigator.onLine) void reg.update(); };
+    setInterval(check, 30 * 60_000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  },
+});
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
