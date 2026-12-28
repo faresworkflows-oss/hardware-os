@@ -265,5 +265,24 @@ await expectErr(U.store, `select post_write_off($1,$2,'oops')`, [SHOP, [{ produc
 const loss = await one(`select sum(stock_losses) l from v_daily_pnl where branch_id=$1`, [B]);
 ok(Number(loss.l) >= 1800 * 3, `count loss and write-off show in the P&L (stock losses ${loss.l})`);
 
+// ---------------- activity feed
+console.log('Activity feed');
+const feed = await scoped(U.owner, `select * from v_activity order by at desc`);
+const has = (kind, f = () => true) => feed.filter((r) => r.kind === kind && f(r));
+ok(has('sale').length >= 2 && has('sale').every((r) => r.actor), `owner sees sales with the cashier's name (${has('sale')[0]?.actor})`);
+ok(has('void', (r) => /returned nails/.test(r.detail ?? '')).length === 1, 'cancelled sale shows with its reason');
+ok(has('till_open').length >= 1 && has('till_close').length === 1, 'tills opened and closed show');
+ok(Number(has('till_close')[0]?.amount) === Number(closed.variance) && has('till_close')[0]?.alert === (Number(closed.variance) < 0),
+  `till close shows the cash difference (${closed.variance})`);
+ok(has('grn', (r) => /Simba Cement/.test(r.detail ?? '') && r.actor).length === 1, 'goods received show with supplier and storekeeper');
+ok(has('count').length === 1, 'posted stock count shows');
+ok(has('write_off', (r) => /leaking tin/.test(r.detail ?? '') && r.alert).length === 1, 'write-off shows, flagged, with the reason');
+ok(has('expense').length >= 2, 'expenses show');
+ok(has('trip_planned').length >= 1 && has('delivery_problem').length >= 1, 'trips and delivery problems show');
+ok(feed.every((r) => r.tenant_id === T || r.tenant_id == null), 'only this business');
+ok((await scoped(U.other, `select * from v_activity`)).length === 0, 'another business sees none of it');
+const cashierFeed = await scoped(U.cashier, `select kind from v_activity`);
+ok(!cashierFeed.some((r) => ['expense', 'grn', 'write_off', 'count'].includes(r.kind)), 'cashier cannot see expenses or stock work in the feed');
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);

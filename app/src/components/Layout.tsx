@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { can, useSession } from '../lib/session';
+import { can, sells, useSession } from '../lib/session';
 import { discard, flush, onOutboxChange, outbox, OutboxItem } from '../lib/offline';
 import { Icon, IconName } from './ui';
 
@@ -10,7 +10,8 @@ export type NavItem = { to: string; label: string; icon: IconName };
 export function navFor(member: Parameters<typeof can>[0]): NavItem[] {
   const n: (NavItem | false)[] = [
     can(member, 'manager', 'accountant') && { to: '/owner', label: 'Profit', icon: 'chart' },
-    can(member, 'cashier', 'manager') && { to: '/pos', label: 'Till', icon: 'till' },
+    can(member, 'manager') && { to: '/activity', label: 'Activity', icon: 'pulse' },
+    sells(member) && { to: '/pos', label: 'Till', icon: 'till' },
     can(member, 'storekeeper', 'manager') && { to: '/dispatch', label: 'Dispatch', icon: 'board' },
     member?.role === 'driver' && { to: '/driver', label: 'My trips', icon: 'truck' },
     can(member, 'storekeeper', 'manager') && { to: '/stock', label: 'Stock', icon: 'stack' },

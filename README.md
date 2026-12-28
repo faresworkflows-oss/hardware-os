@@ -29,6 +29,7 @@ with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
 - `0011_realtime.sql` — live updates for trips, delivery notes and delivery problems
 - `0012_staff.sql` — `list_staff`, `update_member`, re-adding reactivates; managers handle their branch, only the owner handles managers
 - `0013_back_office.sql` — `save_product` (units, prices and opening stock in one call), `import_products` (price list from Excel; bad rows reported, the rest go in), `receive_goods` (GRN created and posted in one step, new suppliers added on the way), `start_stock_take` (one open count per location), `post_write_off` (damage, counted as a stock loss)
+- `0014_activity.sql` — `v_activity`: one feed of sales, cancellations, tills opened and closed (with cash short or over), goods received, counts, moves, write-offs, expenses, trips and delivery problems, with who did it. `security_invoker`, so each table's own access rules apply
 
 ## Test
 `supabase/tests/e2e.test.mjs` runs every migration in PGlite and walks a full day:
@@ -64,6 +65,7 @@ Barlow Condensed, bundled so the app looks right offline.
   Cash sales work offline.
 - **Dispatch** (storekeeper): live board (Waiting, Loading, On the road). Pick delivery slips, choose
   lorry and driver, count the load with +/−, see the LOADED stamp when the driver signs, count returns.
+- **Activity** (owner, manager): what the team did today or on any day, newest first and grouped by hour, filtered by type, person and branch; shortages, cancellations, losses and delivery problems in red; tap a sale to see its items. Refreshes every 30 seconds. The latest six also show on the Profit page. The owner has no Till: they watch, the team sells.
 - **Staff** (owner, manager): the team with role colours and invite status; add by email (invite link opens a set-password screen), change role or branch, resend invite, deactivate or reactivate.
 - **Stock** (storekeeper, manager): what's where (shop, yard, on lorries) with value for managers and the latest movements;
   **Receive** goods from a supplier with transport costs spread over the items; **Count** a location blind (staff don't see

@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase';
 import { can, useSession } from '../../lib/session';
 import { dateTime, money, qty as fq, today } from '../../lib/format';
 import { Empty, errMsg, Icon, Seg, useToast } from '../../components/ui';
+import { Link } from 'react-router-dom';
+import { Act, ActivityRow } from '../activity/Activity';
 
 type Pnl = { branch_id: string; day: string; sales_count: number; revenue: number; cogs: number; gross_profit: number;
   delivery_income: number; delivery_costs: number; operating_expenses: number; stock_losses: number; net_profit: number };
@@ -35,25 +37,28 @@ export function Dashboard() {
   const [margins, setMargins] = useState<Margin[]>([]);
   const [reorder, setReorder] = useState<Reorder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [acts, setActs] = useState<Act[]>([]);
 
   async function load() {
     if (!member) return;
     const t = member.tenant_id;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const scoped = (q: any) => (scope === 'all' ? q : q.eq('branch_id', scope));
-    const [p, tr, e, m, r] = await Promise.all([
+    const [p, tr, e, m, r, a] = await Promise.all([
       scoped(supabase.from('v_daily_pnl').select('*').eq('tenant_id', t).gte('day', dayKey(29))),
       scoped(supabase.from('v_trip_summary').select('*').eq('tenant_id', t)).order('planned_for', { ascending: false }).limit(12),
       scoped(supabase.from('delivery_exceptions').select('id, kind, qty_base, value, notes, created_at, trips(trip_no)').eq('tenant_id', t).is('resolved_at', null))
         .order('created_at', { ascending: false }).limit(30),
       scoped(supabase.from('v_product_margins_30d').select('product, revenue, gross_profit, margin_pct').eq('tenant_id', t)),
       scoped(supabase.from('v_reorder').select('product, branch, qty_on_hand, reorder_level').eq('tenant_id', t)),
+      can(member, 'manager') ? scoped(supabase.from('v_activity').select('*').eq('tenant_id', t)).order('at', { ascending: false }).limit(6) : { data: [] },
     ]);
     setPnl((p.data ?? []) as Pnl[]);
     setTrips((tr.data ?? []) as TripRow[]);
     setExc((e.data ?? []) as unknown as Exc[]);
     setMargins((m.data ?? []) as Margin[]);
     setReorder((r.data ?? []) as Reorder[]);
+    setActs((a.data ?? []) as Act[]);
     setLoading(false);
   }
   useEffect(() => { void load(); }, [member?.tenant_id, scope]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,6 +126,17 @@ export function Dashboard() {
         </div>
         <Trend days={days} selected={period} onPick={(d) => { setPeriod(d); document.querySelector('.hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
       </section>
+
+      {can(member, 'manager') && (
+        <section className="panel pad">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: '.4rem' }}>
+            <h2>Latest activity</h2>
+            <Link to="/activity" className="link">See all</Link>
+          </div>
+          {acts.length ? acts.map((x, i) => <ActivityRow key={x.kind + x.at + i} a={x} branch={branches.length > 1 ? branches.find((b) => b.id === x.branch_id)?.name : undefined} />)
+            : <Empty icon="pulse" title="Nothing yet">What your team does shows up here.</Empty>}
+        </section>
+      )}
 
       <div className="dash-grid">
         <section className="panel pad">

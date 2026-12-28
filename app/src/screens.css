@@ -281,3 +281,30 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .branch-card:hover:not(:disabled) { box-shadow: var(--slip), inset 0 0 0 1.5px var(--ink); }
 .branch-card:focus-visible { outline: 3px solid var(--carbon); outline-offset: 2px; }
 .plate { display: inline-block; font-family: var(--display); font-size: 18px; letter-spacing: .04em; padding: 0 .45rem; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--yellow); }
+
+/* ---------------------------------------------------------------- activity feed */
+.act-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.act-sum > div { display: flex; flex-direction: column; gap: .1rem; }
+.act-sum b { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+.act-sum .neg b { color: var(--stamp); }
+.act-hour { font-family: var(--display); font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: #6B6E73;
+  padding: .55rem 1rem .25rem; background: #F4F3EF; border-bottom: 1.5px solid var(--rule); }
+.act-row { display: grid; grid-template-columns: 3.2rem 2rem 1fr auto; align-items: center; gap: .6rem; width: 100%;
+  padding: .6rem 1rem; border: 0; border-bottom: 1.5px dashed var(--rule); background: none; text-align: left; font: inherit; color: inherit; min-height: 0; border-radius: 0; }
+.act-row:last-child { border-bottom: 0; }
+button.act-row { cursor: pointer; }
+button.act-row:hover { background: #FAF9F5; }
+.act-row.alert { background: color-mix(in srgb, var(--stamp) 6%, var(--paper)); }
+.act-time { font-variant-numeric: tabular-nums; color: #6B6E73; font-size: 14px; }
+.act-icon { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 99px; background: #F1EFE8; }
+.act-icon.alert { background: var(--stamp); color: var(--paper); }
+.act-main { display: flex; flex-direction: column; min-width: 0; }
+.act-main .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-amt { white-space: nowrap; }
+.panel.pad .act-row { padding-left: 0; padding-right: 0; }
+@media (max-width: 560px) {
+  .act-sum { grid-template-columns: 1fr 1fr; }
+  .act-sum > div:last-child { grid-column: span 2; }
+  .act-row { grid-template-columns: 2.8rem 1fr auto; }
+  .act-icon { display: none; }
+}

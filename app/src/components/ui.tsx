@@ -28,6 +28,7 @@ const P = {
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   stack: 'M3 17h18v4H3zM5 11h14v6H5zM7 5h10v6H7z',
+  pulse: 'M2 12h4l3-8 4 16 3-8h6',
 };
 export type IconName = keyof typeof P;
 export function Icon({ name, size = 24, ...rest }: { name: IconName; size?: number } & React.SVGProps<SVGSVGElement>) {

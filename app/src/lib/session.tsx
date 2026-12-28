@@ -90,3 +90,5 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 }
 
 export const can = (m: Membership | null, ...roles: Role[]) => !!m && (m.role === 'owner' || roles.includes(m.role));
+/** Works the till. The owner watches and doesn't sell, so they don't get one. */
+export const sells = (m: Membership | null) => m?.role === 'cashier' || m?.role === 'manager';
