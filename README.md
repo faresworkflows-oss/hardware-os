@@ -28,6 +28,7 @@ with driver and customer sign-off, and real profit. Supabase (Postgres + RLS).
 - `0010_sms_schedule.sql` — pg_cron runs `sms-worker` every minute; its secret is generated into Supabase Vault
 - `0011_realtime.sql` — live updates for trips, delivery notes and delivery problems
 - `0012_staff.sql` — `list_staff`, `update_member`, re-adding reactivates; managers handle their branch, only the owner handles managers
+- `0013_back_office.sql` — `save_product` (units, prices and opening stock in one call), `import_products` (price list from Excel; bad rows reported, the rest go in), `receive_goods` (GRN created and posted in one step, new suppliers added on the way), `start_stock_take` (one open count per location), `post_write_off` (damage, counted as a stock loss)
 
 ## Test
 `supabase/tests/e2e.test.mjs` runs every migration in PGlite and walks a full day:
@@ -64,6 +65,15 @@ Barlow Condensed, bundled so the app looks right offline.
 - **Dispatch** (storekeeper): live board (Waiting, Loading, On the road). Pick delivery slips, choose
   lorry and driver, count the load with +/−, see the LOADED stamp when the driver signs, count returns.
 - **Staff** (owner, manager): the team with role colours and invite status; add by email (invite link opens a set-password screen), change role or branch, resend invite, deactivate or reactivate.
+- **Stock** (storekeeper, manager): what's where (shop, yard, on lorries) with value for managers and the latest movements;
+  **Receive** goods from a supplier with transport costs spread over the items; **Count** a location blind (staff don't see
+  the expected figure; a manager reviews the differences and their value, then corrects stock); **Move** between shop, yard
+  and other branches; **Write off** broken or stolen goods (manager).
+- **Products** (manager): price list with cost, margin and stock; add or edit a product with its counting unit, packs
+  (box of 25 kg, bundle of 10) and a price per unit; opening stock when setting up; import a whole list from Excel/CSV.
+- **Expenses** (manager; accountant reads): month view with totals by category, delivery costs linked to a trip.
+- **Settings** (manager; owner edits business, branches and M-Pesa): business rules (cashier discount limit, selling
+  below stock), branches with map pin and delivery pricing, lorries, suppliers, M-Pesa till/paybill connection.
 - **My trips** (driver): sign for the load; route of numbered stops; each delivery in three steps
   (check goods, customer code, signature) ending in a DELIVERED stamp. Works offline.
 
@@ -89,7 +99,7 @@ supabase functions deploy
 ```
 
 ## Next
-1. Back office screens: products & prices, suppliers & GRNs, stock takes, transfers, expenses, staff, vehicles, settings (M-Pesa, delivery pricing)
+1. Purchase orders to suppliers (tables exist, no screen yet); supplier payments and what's owed
 2. Resolve delivery issues from the dashboard; sign-off photo viewer
 3. n8n: evening SMS/WhatsApp P&L to owner, low-stock and missing-goods alerts
 4. Subscription billing for resale

@@ -2,7 +2,25 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { can, useSession } from '../lib/session';
 import { discard, flush, onOutboxChange, outbox, OutboxItem } from '../lib/offline';
-import { Icon } from './ui';
+import { Icon, IconName } from './ui';
+
+export type NavItem = { to: string; label: string; icon: IconName };
+
+/** The sections this person can open, in order of how often they use them. */
+export function navFor(member: Parameters<typeof can>[0]): NavItem[] {
+  const n: (NavItem | false)[] = [
+    can(member, 'manager', 'accountant') && { to: '/owner', label: 'Profit', icon: 'chart' },
+    can(member, 'cashier', 'manager') && { to: '/pos', label: 'Till', icon: 'till' },
+    can(member, 'storekeeper', 'manager') && { to: '/dispatch', label: 'Dispatch', icon: 'board' },
+    member?.role === 'driver' && { to: '/driver', label: 'My trips', icon: 'truck' },
+    can(member, 'storekeeper', 'manager') && { to: '/stock', label: 'Stock', icon: 'stack' },
+    can(member, 'manager') && { to: '/products', label: 'Products', icon: 'tag' },
+    can(member, 'manager', 'accountant') && { to: '/expenses', label: 'Expenses', icon: 'receipt' },
+    can(member, 'manager') && { to: '/staff', label: 'Staff', icon: 'people' },
+    can(member, 'manager') && { to: '/settings', label: 'Settings', icon: 'gear' },
+  ];
+  return n.filter(Boolean) as NavItem[];
+}
 
 export function Brand() {
   return (
@@ -28,6 +46,8 @@ export function Layout() {
     return () => { off(); window.removeEventListener('online', on); window.removeEventListener('offline', on); };
   }, []);
 
+  const nav = navFor(member);
+  const crowded = nav.length > 5;
   const failed = items.filter((i) => i.error);
   const pending = items.length - failed.length;
 
@@ -66,14 +86,26 @@ export function Layout() {
       ))}
 
       <nav className="tabs" aria-label="Sections">
-        {can(member, 'manager', 'accountant') && <NavLink to="/owner"><Icon name="chart" />Profit</NavLink>}
-        {can(member, 'cashier', 'manager') && <NavLink to="/pos"><Icon name="till" />Till</NavLink>}
-        {can(member, 'storekeeper', 'manager') && <NavLink to="/dispatch"><Icon name="board" />Dispatch</NavLink>}
-        {member?.role === 'driver' && <NavLink to="/driver"><Icon name="truck" />My trips</NavLink>}
-        {can(member, 'manager') && <NavLink to="/staff"><Icon name="people" />Staff</NavLink>}
+        {nav.map((n, i) => (
+          <NavLink key={n.to} to={n.to} className={crowded && i >= 4 ? 'rail-only' : undefined}><Icon name={n.icon} />{n.label}</NavLink>
+        ))}
+        {crowded && <NavLink to="/more" className="phone-only"><Icon name="menu" />More</NavLink>}
       </nav>
 
       <main><Outlet /></main>
+    </div>
+  );
+}
+
+/** Phone only: the sections that don't fit in the bottom bar. */
+export function More() {
+  const { member } = useSession();
+  return (
+    <div>
+      <div className="page-head"><h1>More</h1></div>
+      <div className="more-list">
+        {navFor(member).map((n) => <NavLink key={n.to} to={n.to} className="paper"><Icon name={n.icon} />{n.label}</NavLink>)}
+      </div>
     </div>
   );
 }

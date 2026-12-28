@@ -20,6 +20,14 @@ const P = {
   out: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   plus: 'M12 5v14M5 12h14',
   people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7.5M18 14.5a6 6 0 0 1 4 5.5v1',
+  tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
+  receipt: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6M9 16h4',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  stack: 'M3 17h18v4H3zM5 11h14v6H5zM7 5h10v6H7z',
 };
 export type IconName = keyof typeof P;
 export function Icon({ name, size = 24, ...rest }: { name: IconName; size?: number } & React.SVGProps<SVGSVGElement>) {

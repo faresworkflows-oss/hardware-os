@@ -2,8 +2,9 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const MIG = new URL('../migrations', import.meta.url).pathname;
+const MIG = fileURLToPath(new URL('../migrations', import.meta.url));
 const db = new PGlite({ extensions: { pgcrypto } });
 
 // --- Supabase stand-ins (auth schema + roles)
@@ -206,6 +207,63 @@ await expectErr(U.driver, `select request_delivery_otp($1)`, [DN], /not a member
 await rpc(U.owner, `select add_member($1,$2,'driver','John Driver','0711000003',$3)`, [T, U.driver, B]);
 ok((await one(`select active from memberships where user_id=$1`, [U.driver])).active === true, 'adding a former staff member again reactivates them');
 await expectErr(U.owner, `select update_member($1,$2)`, [(await one(`select id from memberships where user_id=$1`, [U.owner])).id, { active: false }], /own access/, 'owner cannot lock themselves out');
+
+// ---------------- back office
+console.log('Back office');
+const qtyAt = async (loc, p) => Number((await one(`select qty from location_stock where location_id=$1 and product_id=$2`, [loc, p]))?.qty ?? 0);
+const PAINT = (await rpc(U.manager, `select save_product($1,$2,$3) id`, [T, B, {
+  name: 'Crown emulsion 4L', category_name: 'Paint', base_unit_id: (await unit('tin')), reorder_level: 5,
+  units: [{ unit_id: box, factor: 4 }],
+  prices: [{ unit_id: await unit('tin'), price: 2400 }, { unit_id: box, price: 9200 }],
+  opening: { location_id: SHOP, qty_base: 12, unit_cost_base: 1800 } }])).id;
+const pp = await one(`select sku, (select count(*) from product_units where product_id=$1)::int nu, (select count(*) from branch_prices where product_id=$1)::int np from products where id=$1`, [PAINT]);
+ok(/^CROW-\d{4}$/.test(pp.sku) && pp.nu === 2 && pp.np === 2, `new product gets a code (${pp.sku}), 2 units, 2 prices`);
+ok(await qtyAt(SHOP, PAINT) === 12, 'opening stock lands on the shop floor');
+ok(Number((await one(`select avg_cost_base from product_costs where product_id=$1`, [PAINT])).avg_cost_base) === 1800, 'opening cost sets the average cost');
+await rpc(U.manager, `select save_product($1,$2,$3)`, [T, B, { id: PAINT, name: 'Crown emulsion 4L white', sku: pp.sku, base_unit_id: await unit('tin'), units: [], prices: [{ unit_id: await unit('tin'), price: 2500 }] }]);
+const pp2 = await one(`select name, (select count(*) from product_units where product_id=$1)::int nu, (select price from branch_prices where product_id=$1) price from products where id=$1`, [PAINT]);
+ok(pp2.name.endsWith('white') && pp2.nu === 1 && Number(pp2.price) === 2500, 'edit renames, drops the box unit and its price, changes the tin price');
+await expectErr(U.manager, `select save_product($1,$2,$3)`, [T, B, { id: PAINT, name: 'x', sku: pp.sku, base_unit_id: kg }], /counting unit/, 'counting unit is locked once stock exists');
+await expectErr(U.manager, `select save_product($1,$2,$3)`, [T, B, { id: PAINT, name: 'x', sku: pp.sku, base_unit_id: await unit('tin'), opening: { location_id: SHOP, qty_base: 5 } }], /already has stock/, 'opening stock only once');
+await expectErr(U.manager, `select save_product($1,$2,$3)`, [T, B, { name: 'Dup', sku: 'CEM-50', base_unit_id: bag }], /already uses code/, 'product codes stay unique');
+await expectErr(U.store, `select save_product($1,$2,$3)`, [T, B, { name: 'Sneaky', base_unit_id: bag }], /role storekeeper/, 'storekeeper cannot change the catalogue');
+await expectErr(U.manager, `select save_product($1,$2,$3)`, [T, B2, { name: 'Elsewhere', base_unit_id: bag }], /no access to this branch/, 'manager cannot price another branch');
+
+const imp = (await rpc(U.manager, `select import_products($1,$2,$3,$4) r`, [T, B, YARD, [
+  { name: 'PVC pipe 4"', category: 'Plumbing', unit: 'len', price: '1200', cost: '850', qty: '40' },
+  { name: 'Cement 50kg', unit: 'bag', price: '880', qty: '999' },
+  { name: 'Binding wire', unit: 'coil', price: '3500', cost: '2900', qty: '3' },
+  { name: '', unit: '' }]])).r;
+ok(imp.created === 2 && imp.updated === 1 && imp.errors.length === 1, `import: ${imp.created} new, ${imp.updated} updated, ${imp.errors.length} bad row reported`);
+ok(Number((await one(`select price from branch_prices where product_id=$1 and unit_id=$2`, [CEM, bag])).price) === 880, 'import updates an existing price');
+ok(!(await one(`select 1 x from stock_movements where product_id=$1 and reason='Opening stock'`, [CEM])), 'import does not add opening stock to a product that already has stock');
+ok(!!(await one(`select 1 x from units where tenant_id=$1 and symbol='coil'`, [T])), 'import creates a missing unit');
+const PIPE = (await one(`select id from products where name='PVC pipe 4"'`)).id;
+ok(await qtyAt(YARD, PIPE) === 40, 'imported stock lands in the chosen location');
+
+const before = await qtyAt(YARD, CEM);
+const grn = (await rpc(U.store, `select receive_goods($1,$2) r`, [B, { supplier_name: 'Simba Cement', supplier_invoice_no: 'INV-88', landed_costs: 1000,
+  lines: [{ product_id: CEM, unit_id: bag, location_id: YARD, qty: 50, unit_price: 720 }] }])).r;
+ok(/^GRN-TRD-\d+$/.test(grn.grn_no) && await qtyAt(YARD, CEM) === before + 50, `storekeeper receives 50 bags on ${grn.grn_no}`);
+ok((await one(`select posted from goods_receipts where id=$1`, [grn.id])).posted === true, 'receipt is posted straight away');
+ok(!!(await one(`select 1 x from suppliers where name='Simba Cement'`)), 'new supplier created on the way');
+await expectErr(U.store, `select receive_goods($1,$2)`, [B, { supplier_name: 'X', lines: [{ product_id: CEM, unit_id: bag, location_id: VLOC, qty: 1, unit_price: 1 }] }], /shop or yard/, 'goods cannot be received onto a lorry');
+await expectErr(U.cashier, `select receive_goods($1,$2)`, [B, { supplier_name: 'X', lines: [{ product_id: CEM, unit_id: bag, location_id: YARD, qty: 1, unit_price: 1 }] }], /role cashier/, 'cashier cannot receive goods');
+
+const ST = (await rpc(U.store, `select start_stock_take($1) id`, [SHOP])).id;
+ok((await rpc(U.store, `select start_stock_take($1) id`, [SHOP])).id === ST, 'one open count per location');
+await db.query(`insert into stock_take_lines(tenant_id,stock_take_id,product_id,counted_qty) values ($1,$2,$3,10)`, [T, ST, PAINT]);
+await expectErr(U.store, `select post_stock_take($1)`, [ST], /role storekeeper/, 'storekeeper counts, only a manager posts');
+await rpc(U.manager, `select post_stock_take($1)`, [ST]);
+ok(await qtyAt(SHOP, PAINT) === 10, 'count of 10 tins corrects stock from 12');
+
+await rpc(U.manager, `select post_write_off($1,$2,'leaking tin')`, [SHOP, [{ product_id: PAINT, qty_base: 1 }]]);
+ok(await qtyAt(SHOP, PAINT) === 9, 'write-off takes the tin out');
+await expectErr(U.manager, `select post_write_off($1,$2,'')`, [SHOP, [{ product_id: PAINT, qty_base: 1 }]], /what happened/, 'write-off needs a reason');
+await expectErr(U.manager, `select post_write_off($1,$2,'flood')`, [SHOP, [{ product_id: PAINT, qty_base: 100 }]], /more than is there/, 'cannot write off more than is there');
+await expectErr(U.store, `select post_write_off($1,$2,'oops')`, [SHOP, [{ product_id: PAINT, qty_base: 1 }]], /role storekeeper/, 'storekeeper cannot write off');
+const loss = await one(`select sum(stock_losses) l from v_daily_pnl where branch_id=$1`, [B]);
+ok(Number(loss.l) >= 1800 * 3, `count loss and write-off show in the P&L (stock losses ${loss.l})`);
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
 process.exit(fails ? 1 : 0);
